@@ -1,30 +1,49 @@
-# Rust Slim Image — GitHub Actions
+# Pterodactyl Rust Slim
 
-Template ini membangun binary Rust dalam stage builder dan mengirim hanya binary
-ke image runtime Debian slim melalui GitHub Container Registry (GHCR).
+Custom Rust/Cargo image intended for a Pterodactyl server. Unlike the previous
+template, this repository does **not** run `cargo build` while building the
+Docker image. It creates a reusable Rust toolchain image, so this repository
+does not need a `Cargo.toml`.
 
-## Cara pakai
+## Included
 
-1. Ekstrak ZIP ke root repository aplikasi Rust (folder yang berisi `Cargo.toml`).
-2. Salin `Dockerfile` dan folder `.github` ke repository.
-3. Di GitHub repository, buka **Settings → Secrets and variables → Actions → Variables**.
-4. Tambahkan variable:
-   - Name: `APP_BIN`
-   - Value: nama binary Cargo yang dihasilkan (biasanya nama package/binary di `Cargo.toml`).
-5. Pastikan repository memiliki `Cargo.toml` dan build dapat berjalan dengan `cargo build --release`.
-6. Push ke branch `main` atau jalankan workflow secara manual pada tab Actions.
+- Debian Bookworm slim
+- Rust stable toolchain with minimal rustup profile (`rustc`, `cargo`)
+- `build-essential`, `pkg-config`, `libssl-dev`
+- `bash`, `curl`, `git`, `ca-certificates`, `iproute2`, `tzdata`
+- Pterodactyl-compatible `/home/container` working directory and entrypoint
+- Rustup toolchains in `/opt/rustup`; writable Cargo home/cache in
+  `/home/container/.cargo`
 
-Image akan dipublikasikan sebagai:
+## Publish
 
-`ghcr.io/OWNER/rust-slim:latest`
+1. Extract these files into the root of the `naquth/rust-slim` repository.
+2. Commit and push to branch `main`.
+3. GitHub Actions builds and publishes:
 
-## Catatan penting
+   `ghcr.io/naquth/rust-slim:latest`
 
-- Ini template generik, bukan image pengganti langsung untuk bot yang sedang berjalan.
-- Jika aplikasi membutuhkan library native tambahan saat runtime (misalnya OpenSSL,
-  FFmpeg, atau library lain), tambahkan paket runtime yang sesuai.
-- Jika project menghasilkan beberapa binary, sesuaikan Dockerfile untuk menyalin
-  binary yang benar.
-- Jangan hapus image/container lama di VPS sebelum image baru berhasil diuji.
-- Workflow mengasumsikan binary utama bisa dijalankan langsung tanpa script startup
-  tambahan. Sesuaikan `ENTRYPOINT` bila project membutuhkan argumen atau script.
+The workflow uses the repository's built-in `GITHUB_TOKEN`; no PAT or extra
+secret is required. Ensure Actions has permission to write packages.
+
+## Use in Pterodactyl
+
+After the GitHub Actions run succeeds, add this image to the server's Docker
+Image list and test it on a disposable server first:
+
+`ghcr.io/naquth/rust-slim:latest`
+
+Keep the existing `ghcr.io/ptero-eggs/yolks:rust_latest` image available until
+the new image has been tested. Do not remove the old image or change a
+production server before confirming its startup command and dependencies work.
+
+## Notes
+
+- This image is a Rust build/runtime environment, not a precompiled bot image.
+  Your Pterodactyl startup command can continue to run `cargo run --release`
+  or your existing start script.
+- Rust is installed using the current stable channel. To pin a toolchain,
+  replace `stable` in the Dockerfile with a version such as `1.96.0`.
+- Projects requiring extra native libraries (for example FFmpeg or Opus) may
+  need those runtime packages added to the Dockerfile.
+- The workflow targets `linux/amd64`, matching a typical x86_64 VPS.
